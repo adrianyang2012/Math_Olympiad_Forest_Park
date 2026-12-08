@@ -31,61 +31,39 @@ td, th {
 <link rel="icon"  href="https://fremontunified.org/forestpark/wp-content/uploads/sites/23/2023/06/forest-park.png" />
 <script>
 function decrypt_message(message, shift) {
-  	const shiftedAlphabet = [...Array(26)].map((_, i) =>
-    		String.fromCharCode(((i + shift) % 26) + 65)
-  	);
-  
-  	const result = message.replace(/[a-z]/gi, (char) => {
-    		const charCode = char.charCodeAt(0);
-    		const index = charCode >= 97 ? charCode - 97 : charCode - 65;
-    
-    		return shiftedAlphabet[index] || char;
-  	});
-  
-  	return result;
+  return message.replace(/[a-z]/gi, (ch) => {
+    const base = ch <= 'Z' ? 65 : 97;
+    return String.fromCharCode(((ch.charCodeAt(0) - base + shift) % 26 + 26) % 26 + base);
+  });
 }
-async function view() {
-		const res = await fetch('encrypted_names_json.json')
-		data = await res.json();
-		//console.log(data[0]['Name']);
-	  	//console.log(document.getElementById('name').value);
-		correct = 0;
-		for (let i = 0;i<data.length; i++) {
-			if (
-				(decrypt_message(data[i]['Name'],-1).toLowerCase().trim() === document.getElementById('name').value.toLowerCase().trim())
-				&& (data[i]['Room Number'].toString().trim() === document.getElementById('room').value.trim()) 
-				&& (document.getElementById('email').value.toLowerCase().replace('z','@').trim() === decrypt_message(data[i]['Parent email'],-1).toLowerCase().trim())
-				|| (document.getElementById('email').value.toLowerCase().replace('z','@').trim() === decrypt_message(data[i]['Additional Parent email'],-1).toLowerCase().trim() )
-				&& !(decrypt_message(data[i]['Additional Parent email'],-1).toLowerCase().replace('z','@').trim() === '')
-			)
-			{
-				document.getElementById('Test 1').innerText +=': '+data[i]['Test 1']+'/5';
-				document.getElementById('Test 2').innerText +=': '+data[i]['Test 2']+'/5';
-				document.getElementById('Test 3').innerText +=': '+data[i]['Test 3']+'/5';
-				document.getElementById('Test 4').innerText +=': '+data[i]['Test 4']+'/5';
-				document.getElementById('Test 5').innerText +=': '+data[i]['Test 5']+'/5';
-				document.getElementById('Total Score').innerText +=': '+data[i]['Total Score']+'/25';
-				document.getElementById('typing_stuff').style.display = 'none';
-				document.getElementById('Test_results').style.display = 'block';
-				correct = 1;
-				break;
-				
-			}
-		}
-		if (correct===0) {
-			alert('invalid email and/or room number and/or name');
-			return 0;
-		}
-		
-  }
 
-function open_table()
-{
-	if (document.getElementById("the table").style.display == "inline"){
-		document.getElementById("the table").style.display = "none"
-	} else {
-		document.getElementById("the table").style.display = "inline"
-	}
+async function view() {
+  const res = await fetch('encrypted_names_json.json');
+  const data = await res.json();
+
+  const name  = document.getElementById('name').value.toLowerCase().trim();
+  const room  = document.getElementById('room').value.trim();
+  const email = document.getElementById('email').value.toLowerCase().trim();
+
+  for (const s of data) {
+    const studentName = decrypt_message(s['Name'], -1).toLowerCase().trim();
+    const studentRoom = String(s['Room Number'] || s['Class']).trim();
+    const emails = [s['Parent email'], s['Additional Parent email']]
+      .join(';').split(';')
+      .map(e => decrypt_message(e, -1).toLowerCase().trim())
+      .filter(e => e !== '');
+
+    if (studentName === name && studentRoom === room && emails.includes(email)) {
+      for (let t = 1; t <= 5; t++) {
+        document.getElementById('Test ' + t).innerText += ': ' + s['Test ' + t] + '/5';
+      }
+      document.getElementById('Total Score').innerText += ': ' + s['Total Score'] + '/25';
+      document.getElementById('typing_stuff').style.display = 'none';
+      document.getElementById('Test_results').style.display = 'block';
+      return;
+    }
+  }
+  alert('invalid email and/or room number and/or name');
 }
   </script> 
   <body>
